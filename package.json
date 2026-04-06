@@ -1,0 +1,11 @@
+{
+  "name": "halli-galli-web",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w client",
+    "build": "npm run build -w client"
+  }
+}
