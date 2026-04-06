@@ -64,15 +64,13 @@ export class GameHost {
 
   async start(): Promise<string> {
     return new Promise((resolve, reject) => {
-      const peerOptions = import.meta.env.DEV
-        ? {
+      this.peer = import.meta.env.DEV
+        ? new Peer({
             host: window.location.hostname,
             port: 9000,
             path: "/",
-          }
-        : undefined;
-
-      this.peer = new Peer(peerOptions);
+          })
+        : new Peer();
 
       this.peer.on("open", (id) => {
         console.log(`[Host] PeerJS ready. Peer ID: ${id}`);

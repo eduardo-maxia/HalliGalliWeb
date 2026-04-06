@@ -37,15 +37,13 @@ export class GameClient {
 
   async connect(hostPeerId: string): Promise<void> {
     return new Promise((resolve, reject) => {
-      const peerOptions = import.meta.env.DEV
-        ? {
+      this.peer = import.meta.env.DEV
+        ? new Peer({
             host: window.location.hostname,
             port: 9000,
             path: "/",
-          }
-        : undefined;
-
-      this.peer = new Peer(peerOptions);
+          })
+        : new Peer();
 
       this.peer.on("open", () => {
         console.log(`[Client] PeerJS ready. Connecting to host: ${hostPeerId}`);
