@@ -15,6 +15,7 @@ export type ClientEventHandler = {
   onStateUpdate?: (state: SanitizedGameState) => void;
   onFlipResult?: (playerId: string, card: Card, state: SanitizedGameState) => void;
   onBellResult?: (result: BellResult, state: SanitizedGameState) => void;
+  onRoundReadyUpdate?: (readyPlayerIds: string[]) => void;
   onGameOver?: (winnerId: string, state: SanitizedGameState) => void;
   onError?: (message: string) => void;
 };
@@ -115,6 +116,10 @@ export class GameClient {
         this.eventHandlers.onBellResult?.(msg.result, msg.state);
         break;
 
+      case "ROUND_READY_UPDATE":
+        this.eventHandlers.onRoundReadyUpdate?.(msg.readyPlayerIds);
+        break;
+
       case "GAME_OVER":
         this.eventHandlers.onGameOver?.(msg.winnerId, msg.state);
         break;
@@ -143,6 +148,10 @@ export class GameClient {
 
   sendReady(): void {
     this.send({ type: "READY" });
+  }
+
+  sendRoundReady(): void {
+    this.send({ type: "ROUND_READY" });
   }
 
   sendFlip(): void {

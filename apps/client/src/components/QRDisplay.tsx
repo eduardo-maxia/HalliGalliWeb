@@ -35,7 +35,7 @@ export function QRDisplay({ hostPeerId }: QRDisplayProps) {
 
       {/* Peer ID */}
       <div className="text-center">
-        <p className="text-xs text-white/40 mb-1">Host ID</p>
+        <p className="text-xs text-white/40 mb-1">ID do Host</p>
         <p className="text-sm font-mono font-bold tracking-wider text-primary-400 break-all px-4">
           {hostPeerId}
         </p>
@@ -44,9 +44,10 @@ export function QRDisplay({ hostPeerId }: QRDisplayProps) {
       {/* Copy button */}
       <button
         onClick={handleCopy}
-        className="text-xs text-white/40 hover:text-white/60 transition-colors flex items-center gap-1 cursor-pointer"
+        // Se tiver em light mode tem que botar o texto preto
+        className="text-xs text-black/40 hover:text-black/60 transition-colors flex items-center gap-1 cursor-pointer dark:text-white/40 dark:hover:text-white/60"
       >
-        {copied ? "✓ Copied!" : "📋 Copy Host ID"}
+        {copied ? "✓ Copiado!" : "📋 Copiar ID do Host"}
       </button>
     </div>
   );

@@ -39,6 +39,7 @@ export type BellResult = {
   readonly correctRing: boolean;
   readonly fruitTotals: Record<Fruit, number>;
   readonly matchingFruit: Fruit | null;
+  readonly potSize: number; // total cards in all piles at bell time
 };
 
 // ─── Sanitized State (sent to clients) ───────────────────────
@@ -48,6 +49,7 @@ export type SanitizedPlayer = {
   readonly id: PlayerId;
   readonly name: string;
   readonly deckCount: number;
+  readonly pileCount: number;
   readonly pileTopCard: Card | null;
   readonly isEliminated: boolean;
 };

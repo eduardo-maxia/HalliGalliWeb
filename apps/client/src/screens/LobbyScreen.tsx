@@ -3,7 +3,8 @@
 // Client: shows ready button, waits for host to start.
 // Player ordering: host can drag-reorder to set clockwise seating.
 
-import { useEffect, useCallback, useState } from "react";
+import { useEffect, useCallback, useState, useRef } from "react";
+import { Bot, Crown, ArrowLeft, Gamepad2, Hand } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { QRDisplay } from "../components/QRDisplay";
 import { StatusBar } from "../components/StatusBar";
@@ -35,8 +36,9 @@ export function LobbyScreen() {
     setLastBellResult,
     setWinnerId,
     setHostInfo,
+    setRoundReadyIds,
     reset,
-  } = useGameStore();
+  } = useGameStore((s) => s);
 
   const [orderedPlayerIds, setOrderedPlayerIds] = useState<string[]>([]);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -57,9 +59,14 @@ export function LobbyScreen() {
     });
   }, [players]);
 
+  const setupDone = useRef(false);
+
   useEffect(() => {
+    if (setupDone.current) return;
+
     if (isHost) {
       // ─── HOST MODE ──────────────────────────────────────
+      setupDone.current = true;
       const host = new GameHost(myPlayerId, myName);
       hostRef.current = host;
 
@@ -86,6 +93,21 @@ export function LobbyScreen() {
           const sanitized = sanitizeState(fullState, myPlayerId);
           setGameState(sanitized);
         },
+        onFlipResult: (playerId, card, fullState) => {
+          setLastFlip({ playerId, card });
+          const sanitized = sanitizeState(fullState, myPlayerId);
+          setGameState(sanitized);
+          setTimeout(() => setLastFlip(null), 500);
+        },
+        onBellResult: (result, fullState) => {
+          setLastBellResult(result);
+          setRoundReadyIds([]);
+          const sanitized = sanitizeState(fullState, myPlayerId);
+          setGameState(sanitized);
+        },
+        onRoundReadyUpdate: (ids) => {
+          setRoundReadyIds(ids);
+        },
         onGameOver: (winnerId) => {
           setWinnerId(winnerId);
           setScreen("result");
@@ -101,13 +123,9 @@ export function LobbyScreen() {
       host.start().catch((err) => {
         console.error("[Lobby] Failed to start host:", err);
       });
-
-      return () => {
-        host.destroy();
-        hostRef.current = null;
-      };
-    } else {
+    } else if (hostPeerId) {
       // ─── CLIENT MODE ────────────────────────────────────
+      setupDone.current = true;
       const client = new GameClient(myPlayerId, myName);
       clientRef.current = client;
 
@@ -137,7 +155,11 @@ export function LobbyScreen() {
         },
         onBellResult: (result, state) => {
           setLastBellResult(result);
+          setRoundReadyIds([]);
           setGameState(state);
+        },
+        onRoundReadyUpdate: (ids) => {
+          setRoundReadyIds(ids);
         },
         onGameOver: (winnerId, state) => {
           setGameState(state);
@@ -155,14 +177,9 @@ export function LobbyScreen() {
       client.connect(hostPeerId).catch((err) => {
         console.error("[Lobby] Failed to connect:", err);
       });
-
-      return () => {
-        client.disconnect();
-        clientRef.current = null;
-      };
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHost, myPlayerId, myName]);
+  }, [isHost, myPlayerId, myName, hostPeerId]);
 
   // ─── Player Reordering (host only) ───────────────────────
 
@@ -226,13 +243,13 @@ export function LobbyScreen() {
 
       {/* Header */}
       <div className="text-center animate-slide-down">
-        <h2 className="text-2xl font-bold">
-          {isHost ? "Your Game Room" : "Joining Game..."}
+        <h2 className="text-2xl font-bold text-text-main">
+          {isHost ? "Sua Sala de Jogo" : "Entrando no Jogo..."}
         </h2>
-        <p className="text-white/40 text-sm">
+        <p className="text-text-muted text-sm font-medium">
           {isHost
-            ? "Share the QR code • Drag to set turn order"
-            : "Waiting for host to start"}
+            ? "Compartilhe o QR • Arraste para definir a ordem"
+            : "Aguardando o host iniciar"}
         </p>
       </div>
 
@@ -245,13 +262,24 @@ export function LobbyScreen() {
 
       {/* Player list with ordering */}
       <div className="flex-1 overflow-y-auto">
-        <h3 className="text-sm font-semibold text-white/50 mb-2 px-1 flex items-center justify-between">
-          <span>Players ({players.length}/6)</span>
-          {isHost && players.length > 1 && (
-            <span className="text-xs text-primary-400 font-normal">
-              ↕ Clockwise order
-            </span>
-          )}
+        <h3 className="text-sm font-semibold text-text-muted mb-2 px-1 flex items-center justify-between">
+          <span>Jogadores ({players.length}/6)</span>
+          <div className="flex gap-2">
+            {isHost && players.length < 6 && (
+              <button
+                onClick={() => hostRef.current?.addBot()}
+                className="text-xs bg-surface-600/50 hover:bg-surface-600 border border-surface-500 text-text-main px-2 py-1 rounded cursor-pointer transition-colors flex items-center gap-1 shadow-sm"
+                title="Adicionar um bot à partida"
+              >
+                <Bot size={14} /> Bot
+              </button>
+            )}
+            {isHost && players.length > 1 && (
+              <span className="text-xs text-primary-400 font-normal self-center pt-1">
+                ↕ Sentido horário
+              </span>
+            )}
+          </div>
         </h3>
 
         <div className="flex flex-col gap-2">
@@ -264,32 +292,33 @@ export function LobbyScreen() {
               onDragEnd={handleDragEnd}
               className={`
                 glass rounded-xl px-4 py-3 flex items-center justify-between
-                animate-slide-up transition-all duration-200
+                animate-slide-up transition-all duration-200 shadow-sm
                 ${isHost ? "cursor-grab active:cursor-grabbing" : ""}
                 ${dragIndex === i ? "opacity-50 scale-95" : ""}
               `}
               style={{ animationDelay: `${i * 50}ms` }}
             >
               <div className="flex items-center gap-3">
-                {/* Order number */}
-                <div className="w-7 h-7 rounded-full bg-surface-600 flex items-center justify-center text-xs font-bold text-white/40">
-                  {i + 1}
-                </div>
-
                 {/* Avatar */}
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-400 to-accent-500 flex items-center justify-center font-bold text-sm">
                   {player.name.charAt(0).toUpperCase()}
                 </div>
 
                 <div>
-                  <p className="font-medium text-sm">
+                  <p className="font-bold text-sm text-text-main mb-0.5">
                     {player.name}
                     {player.id === myPlayerId && (
-                      <span className="text-primary-400 text-xs ml-1">(You)</span>
+                      <span className="text-primary-400 text-xs ml-1">(Você)</span>
                     )}
                   </p>
-                  <p className="text-xs text-white/30">
-                    {player.isHost ? "👑 Host" : "Player"}
+                  <p className="text-xs text-text-muted flex items-center gap-1 font-medium">
+                    {player.isHost ? (
+                      <>
+                        <Crown size={12} color="#facc15" /> Host
+                      </>
+                    ) : (
+                      "Jogador"
+                    )}
                   </p>
                 </div>
               </div>
@@ -301,29 +330,40 @@ export function LobbyScreen() {
                     <button
                       onClick={() => movePlayer(i, -1)}
                       disabled={i === 0}
-                      className="text-xs text-white/30 hover:text-white/60 disabled:opacity-20 cursor-pointer"
+                      className="text-xs text-text-muted hover:text-text-main disabled:opacity-20 cursor-pointer"
                     >
                       ▲
                     </button>
                     <button
                       onClick={() => movePlayer(i, 1)}
                       disabled={i === orderedPlayers.length - 1}
-                      className="text-xs text-white/30 hover:text-white/60 disabled:opacity-20 cursor-pointer"
+                      className="text-xs text-text-muted hover:text-text-main disabled:opacity-20 cursor-pointer"
                     >
                       ▼
                     </button>
                   </div>
                 )}
 
+                {/* Kick Button (host only) */}
+                {isHost && !player.isHost && (
+                  <button
+                    onClick={() => hostRef.current?.kickPlayer(player.id)}
+                    className="text-xs text-red-500/50 hover:text-red-400 bg-red-500/10 hover:bg-red-500/20 px-2 py-1 rounded transition-colors ml-1"
+                    title="Remover jogador"
+                  >
+                    Expulsar
+                  </button>
+                )}
+
                 {/* Ready status */}
                 <div
-                  className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border ${
                     player.isReady
-                      ? "bg-emerald-500/20 text-emerald-400"
-                      : "bg-white/5 text-white/30"
+                      ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                      : "bg-surface-600/30 text-text-muted border-surface-600/30"
                   }`}
                 >
-                  {player.isReady ? "Ready ✓" : "Waiting..."}
+                  {player.isReady ? "Pronto ✓" : "Aguardando..."}
                 </div>
               </div>
             </div>
@@ -339,9 +379,9 @@ export function LobbyScreen() {
             onClick={handleReady}
             className="w-full py-4 rounded-2xl font-bold text-lg
               bg-gradient-to-r from-emerald-500 to-emerald-600 text-white
-              shadow-lg hover:shadow-xl active:scale-[0.98] transition-all cursor-pointer"
+              shadow-lg hover:shadow-xl active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2"
           >
-            ✋ Ready!
+            <Hand size={20} /> Pronto!
           </button>
         )}
 
@@ -351,18 +391,21 @@ export function LobbyScreen() {
             onClick={handleStartGame}
             disabled={!allReady || players.length < 2}
             className={`
-              w-full py-4 rounded-2xl font-bold text-lg transition-all
+              w-full py-4 rounded-2xl font-bold text-lg transition-all shadow-md
               ${
                 allReady && players.length >= 2
-                  ? "bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-xl hover:shadow-2xl active:scale-[0.98] cursor-pointer"
-                  : "bg-surface-700 text-white/25 cursor-not-allowed"
+                  ? "bg-gradient-to-r from-primary-500 to-primary-600 text-white hover:shadow-lg active:scale-[0.98] cursor-pointer"
+                  : "bg-surface-700 text-text-muted cursor-not-allowed opacity-50"
               }
             `}
           >
-            🎮 Start Game{" "}
-            {players.length >= 2
-              ? `(${players.length} players)`
-              : "(need 2+ players)"}
+            <span className="flex items-center justify-center gap-2">
+              <Gamepad2 size={24} />
+              Iniciar Jogo
+              {players.length >= 2
+                ? `(${players.length} jogadores)`
+                : "(precisa de 2+ jogadores)"}
+            </span>
           </button>
         )}
 
@@ -374,9 +417,9 @@ export function LobbyScreen() {
             clientRef.current = null;
             reset();
           }}
-          className="text-white/30 text-sm hover:text-white/50 transition-colors cursor-pointer"
+          className="text-text-muted text-sm hover:text-text-main transition-colors cursor-pointer flex items-center justify-center gap-1 mx-auto"
         >
-          ← Leave Room
+          <ArrowLeft size={16} /> Sair da Sala
         </button>
       </div>
     </div>

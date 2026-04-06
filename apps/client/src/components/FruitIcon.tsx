@@ -175,3 +175,11 @@ export const FRUIT_BG_COLORS: Record<Fruit, string> = {
   lime: "rgba(132, 204, 22, 0.15)",
   plum: "rgba(168, 85, 247, 0.15)",
 };
+
+export const FRUIT_LABELS_PT: Record<Fruit, string> = {
+  banana: "Banana",
+  strawberry: "Morango",
+  lime: "Limão",
+  plum: "Ameixa",
+};
+

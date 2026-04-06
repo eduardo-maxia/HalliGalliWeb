@@ -11,6 +11,7 @@ export type ClientMessage =
   | { type: "READY" }
   | { type: "FLIP" }
   | { type: "BELL"; sentAt: number }
+  | { type: "ROUND_READY" }
   | { type: "PONG"; pingId: string; receivedAt: number };
 
 // ─── Host → Client Messages ──────────────────────────────────
@@ -21,6 +22,7 @@ export type HostMessage =
   | { type: "STATE_UPDATE"; state: SanitizedGameState }
   | { type: "FLIP_RESULT"; playerId: string; card: Card; state: SanitizedGameState }
   | { type: "BELL_RESULT"; result: BellResult; state: SanitizedGameState }
+  | { type: "ROUND_READY_UPDATE"; readyPlayerIds: string[] }
   | { type: "GAME_OVER"; winnerId: string; state: SanitizedGameState }
   | { type: "PING"; pingId: string }
   | { type: "ERROR"; message: string }

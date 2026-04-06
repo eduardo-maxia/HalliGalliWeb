@@ -167,6 +167,7 @@ export function pressBell(
   const bellCondition = checkBellCondition(state);
   const totals = countVisibleFruits(state);
   const correctRing = bellCondition !== null;
+  const potSize = state.players.reduce((sum, p) => sum + p.pile.length, 0);
 
   return {
     ringerId,
@@ -175,6 +176,7 @@ export function pressBell(
     correctRing,
     fruitTotals: totals,
     matchingFruit: bellCondition?.fruit ?? null,
+    potSize,
   };
 }
 
@@ -193,6 +195,7 @@ export function resolveBellContest(
   const bellCondition = checkBellCondition(state);
   const totals = countVisibleFruits(state);
   const correctRing = bellCondition !== null;
+  const potSize = state.players.reduce((sum, p) => sum + p.pile.length, 0);
 
   if (!correctRing) {
     // Wrong ring — first ringer gets the penalty
@@ -204,6 +207,7 @@ export function resolveBellContest(
       correctRing: false,
       fruitTotals: totals,
       matchingFruit: null,
+      potSize,
     };
   }
 
@@ -223,6 +227,7 @@ export function resolveBellContest(
     correctRing: true,
     fruitTotals: totals,
     matchingFruit: bellCondition.fruit,
+    potSize,
   };
 }
 
@@ -341,6 +346,7 @@ export function sanitizeState(
     id: p.id,
     name: p.name,
     deckCount: p.deck.length,
+    pileCount: p.pile.length,
     pileTopCard: p.pile.length > 0 ? p.pile[p.pile.length - 1] : null,
     isEliminated: p.isEliminated,
   }));

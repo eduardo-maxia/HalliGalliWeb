@@ -3,6 +3,41 @@
 /* ─── Design Tokens ──────────────────────────────────────── */
 
 @theme {
+  /* ... Base Tailwind extends ... */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+
+  --color-text-main: var(--text-main);
+  --color-text-muted: var(--text-muted);
+
+  --color-primary-50: var(--color-primary-50);
+  --color-primary-100: var(--color-primary-100);
+  --color-primary-200: var(--color-primary-200);
+  --color-primary-300: var(--color-primary-300);
+  --color-primary-400: var(--color-primary-400);
+  --color-primary-500: var(--color-primary-500);
+  --color-primary-600: var(--color-primary-600);
+  --color-primary-700: var(--color-primary-700);
+
+  --color-accent-400: var(--color-accent-400);
+  --color-accent-500: var(--color-accent-500);
+  --color-accent-600: var(--color-accent-600);
+
+  --color-surface-900: var(--color-surface-900);
+  --color-surface-800: var(--color-surface-800);
+  --color-surface-700: var(--color-surface-700);
+  --color-surface-600: var(--color-surface-600);
+
+  --color-banana: var(--color-banana);
+  --color-strawberry: var(--color-strawberry);
+  --color-lime: var(--color-lime);
+  --color-plum: var(--color-plum);
+}
+
+/* ─── Theming ────────────────────────────────────────────── */
+
+:root,
+.dark {
   /* Primary palette — vibrant warm */
   --color-primary-50: #fff7ed;
   --color-primary-100: #ffedd5;
@@ -34,18 +69,49 @@
   --color-lime: #a3e635;
   --color-plum: #c084fc;
 
-  /* Easings */
-  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  /* Semantics */
+  --text-main: white;
+  --text-muted: rgba(255, 255, 255, 0.4);
+  --glass-bg: rgba(255, 255, 255, 0.05);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-strong-bg: rgba(255, 255, 255, 0.1);
+  --glass-strong-border: rgba(255, 255, 255, 0.12);
+}
+
+.light {
+  /* Using standard gray/white progression for light surface */
+  --color-surface-900: #f8fafc;
+  --color-surface-800: #f1f5f9;
+  --color-surface-700: #e2e8f0;
+  --color-surface-600: #cbd5e1;
+
+  /* Keep brand primary & accent exactly the same for punchy colors */
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --glass-bg: rgba(0, 0, 0, 0.04);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-strong-bg: rgba(0, 0, 0, 0.08);
+  --glass-strong-border: rgba(0, 0, 0, 0.12);
 }
 
 /* ─── Base ───────────────────────────────────────────────── */
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   margin: 0;
   padding: 0;
   background: var(--color-surface-900);
+  color: color-mix(in srgb, white, black var(--light-factor, 0%));
+  /* Dynamic text color placeholder if needed, but text color usually follows. Since light relies on white, let's explicitly color test */
+}
+
+.light body {
+  color: #0f172a;
+}
+
+body {
   color: white;
   font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -59,64 +125,153 @@ html, body, #root {
 /* ─── Animations ─────────────────────────────────────────── */
 
 @keyframes card-flip {
-  0% { transform: perspective(600px) rotateY(0deg); }
-  50% { transform: perspective(600px) rotateY(90deg); }
-  100% { transform: perspective(600px) rotateY(0deg); }
+  0% {
+    transform: perspective(600px) rotateY(0deg);
+  }
+
+  50% {
+    transform: perspective(600px) rotateY(90deg);
+  }
+
+  100% {
+    transform: perspective(600px) rotateY(0deg);
+  }
 }
 
 @keyframes bell-ring {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  15% { transform: rotate(15deg) scale(1.05); }
-  30% { transform: rotate(-15deg) scale(1.05); }
-  45% { transform: rotate(10deg) scale(1.02); }
-  60% { transform: rotate(-10deg) scale(1.02); }
-  75% { transform: rotate(5deg) scale(1.01); }
+
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  15% {
+    transform: rotate(15deg) scale(1.05);
+  }
+
+  30% {
+    transform: rotate(-15deg) scale(1.05);
+  }
+
+  45% {
+    transform: rotate(10deg) scale(1.02);
+  }
+
+  60% {
+    transform: rotate(-10deg) scale(1.02);
+  }
+
+  75% {
+    transform: rotate(5deg) scale(1.01);
+  }
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 10px rgba(249, 115, 22, 0.3); }
-  50% { box-shadow: 0 0 30px rgba(249, 115, 22, 0.6), 0 0 60px rgba(249, 115, 22, 0.2); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);
+  }
+
+  50% {
+    box-shadow: 0 0 30px rgba(249, 115, 22, 0.6), 0 0 60px rgba(249, 115, 22, 0.2);
+  }
 }
 
 @keyframes slide-up {
-  from { transform: translateY(20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 @keyframes slide-down {
-  from { transform: translateY(-20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 @keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes scale-in {
-  from { transform: scale(0.8); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 @keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-8px); }
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 @keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+  0% {
+    background-position: -200% center;
+  }
+
+  100% {
+    background-position: 200% center;
+  }
 }
 
 @keyframes pop-in {
-  0% { transform: scale(0); opacity: 0; }
-  70% { transform: scale(1.1); }
-  100% { transform: scale(1); opacity: 1; }
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+
+  70% {
+    transform: scale(1.1);
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 @keyframes confetti-fall {
-  0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  0% {
+    transform: translateY(-100vh) rotate(0deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(100vh) rotate(720deg);
+    opacity: 0;
+  }
 }
 
 /* ─── Utility Classes ────────────────────────────────────── */
@@ -160,17 +315,17 @@ html, body, #root {
 /* ─── Glass Effect ───────────────────────────────────────── */
 
 .glass {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
 }
 
 .glass-strong {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--glass-strong-bg);
   backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--glass-strong-border);
 }
 
 /* ─── Scrollbar ──────────────────────────────────────────── */

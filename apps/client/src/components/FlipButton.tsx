@@ -46,7 +46,7 @@ export function FlipButton({
 
       <span className="relative z-10 flex items-center justify-center gap-2">
         <span className="text-2xl">🃏</span>
-        <span>FLIP</span>
+        <span>VIRAR</span>
         <span className="text-sm opacity-60">({cardsLeft})</span>
       </span>
     </button>

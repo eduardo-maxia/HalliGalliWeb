@@ -16,9 +16,11 @@ import {
   checkEliminations,
   checkGameOver,
   sanitizeState,
+  checkBellCondition,
 } from "../game/GameEngine";
 import { generateSeed } from "../game/rng";
 import type { BellPress } from "../game/types";
+import { gameLog } from "../game/debugLog";
 
 type PeerClient = {
   peerId: string;
@@ -36,6 +38,9 @@ export type HostEventHandler = {
   onPlayerJoined?: (players: PlayerInfo[]) => void;
   onGameStart?: (state: GameState) => void;
   onStateUpdate?: (state: GameState) => void;
+  onFlipResult?: (playerId: string, card: any, state: GameState) => void;
+  onBellResult?: (result: any, state: GameState) => void;
+  onRoundReadyUpdate?: (readyPlayerIds: string[]) => void;
   onGameOver?: (winnerId: string) => void;
   onError?: (error: string) => void;
   onHostReady?: (hostPeerId: string) => void;
@@ -52,6 +57,8 @@ export class GameHost {
   private bellWindowTimeout: ReturnType<typeof setTimeout> | null = null;
   private readonly BELL_WINDOW_MS = 100;
   private eventHandlers: HostEventHandler = {};
+  private roundReadyPlayerIds: Set<string> = new Set();
+  private waitingForRoundReady = false;
 
   constructor(hostId: string, hostName: string) {
     this.hostId = hostId;
@@ -129,6 +136,103 @@ export class GameHost {
     });
   }
 
+  // ─── Bots ────────────────────────────────────────────────
+
+  addBot(): void {
+    const botId = `bot-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const botName = `Bot ${Math.floor(Math.random() * 100)}`;
+    
+    // Simulate connection for UI/Player list
+    const botClient: PeerClient = {
+      peerId: botId,
+      connection: { open: true, send: () => {}, close: () => {} } as any, // Mock connection
+      playerId: botId,
+      name: botName,
+      isReady: true,
+      latency: 0,
+      order: this.clients.size + 1,
+    };
+    
+    this.clients.set(botId, botClient);
+    this.broadcastPlayerList();
+  }
+
+  private isBot(playerId: string): boolean {
+    return playerId.startsWith("bot-");
+  }
+
+  private triggerBots(): void {
+    if (!this.gameState || this.gameState.status !== "playing") return;
+
+    // Don't let bots act while waiting for round ready (bell result overlay)
+    if (this.waitingForRoundReady) return;
+
+    // 1. Bots check if they should ring the bell
+    const bellCondition = checkBellCondition(this.gameState);
+    if (bellCondition !== null) {
+      // Find all bot players and make them race for the bell
+      for (const player of this.gameState.players) {
+        if (this.isBot(player.id) && !player.isEliminated) {
+          const reactionTime = 400 + Math.random() * 800; // Human-like reaction time
+          setTimeout(() => {
+            // Ensure state is still valid and not changed before ringing
+            if (this.gameState?.status === "playing" && !this.waitingForRoundReady) {
+              this.handleBell(player.id, performance.now());
+            }
+          }, reactionTime);
+        }
+      }
+    } else {
+      // 2. No bell to ring, so the bot whose turn it is should flip
+      const currentTurnIndex = this.gameState.currentTurnIndex;
+      const currentPlayer = this.gameState.players[currentTurnIndex];
+      
+      if (currentPlayer && this.isBot(currentPlayer.id) && !currentPlayer.isEliminated) {
+        const flipTime = 600 + Math.random() * 600;
+        setTimeout(() => {
+          if (
+            this.gameState?.status === "playing" &&
+            this.gameState.currentTurnIndex === currentTurnIndex &&
+            !this.waitingForRoundReady
+          ) {
+            this.handleFlip(currentPlayer.id);
+          }
+        }, flipTime);
+      }
+    }
+  }
+
+  /** Auto-mark bots as round-ready after a human-like delay */
+  private triggerBotRoundReady(): void {
+    if (!this.gameState) return;
+    for (const player of this.gameState.players) {
+      if (this.isBot(player.id) && !player.isEliminated) {
+        const delay = 800 + Math.random() * 1200;
+        setTimeout(() => {
+          if (this.waitingForRoundReady) {
+            this.handleRoundReady(player.id);
+          }
+        }, delay);
+      }
+    }
+  }
+
+  kickPlayer(playerId: string): void {
+    if (this.isBot(playerId)) {
+      this.clients.delete(playerId);
+      this.broadcastPlayerList();
+    } else {
+      for (const [peerId, client] of this.clients.entries()) {
+        if (client.playerId === playerId) {
+          client.connection.send({ type: "KICK", reason: "Host removed you" });
+          client.connection.close();
+          this.handlePeerLeft(peerId);
+          break;
+        }
+      }
+    }
+  }
+
   private handleClientMessage(peerId: string, msg: ClientMessage): void {
     const client = this.clients.get(peerId);
     if (!client) return;
@@ -145,17 +249,56 @@ export class GameHost {
         this.broadcastPlayerList();
         break;
 
+      case "ROUND_READY":
+        this.handleRoundReady(client.playerId);
+        break;
+
       case "FLIP":
         this.handleFlip(client.playerId);
         break;
 
       case "BELL":
+        gameLog.log("debug", "BELL_MSG_RECEIVED", `Mensagem BELL recebida de ${client.name} (peer: ${peerId})`, { playerId: client.playerId, sentAt: msg.sentAt });
         this.handleBell(client.playerId, msg.sentAt);
         break;
 
       case "PONG":
         this.handlePong(peerId, msg.pingId);
         break;
+    }
+  }
+
+  private handleRoundReady(playerId: string): void {
+    this.roundReadyPlayerIds.add(playerId);
+    const readyIds = Array.from(this.roundReadyPlayerIds);
+
+    const activeCount = this.gameState?.players.filter((p) => !p.isEliminated).length ?? 0;
+    gameLog.logRoundReady(playerId, readyIds.length, activeCount);
+
+    // Broadcast updated ready list to all clients
+    this.clients.forEach((c) => {
+      if (c.connection.open) {
+        c.connection.send({ type: "ROUND_READY_UPDATE", readyPlayerIds: readyIds } as HostMessage);
+      }
+    });
+    this.eventHandlers.onRoundReadyUpdate?.(readyIds);
+
+    // Check if all active (non-eliminated) players are ready
+    if (this.gameState) {
+      const activePlayers = this.gameState.players.filter((p) => !p.isEliminated);
+      const allReady = activePlayers.every((p) => this.roundReadyPlayerIds.has(p.id));
+      if (allReady) {
+        this.roundReadyPlayerIds.clear();
+        this.waitingForRoundReady = false;
+        gameLog.logStateUpdate("ROUND_RESUME", this.gameState, "Todos prontos, resumindo jogo");
+        // Resume game: broadcast clean state
+        this.broadcastToAll((playerId) => ({
+          type: "STATE_UPDATE",
+          state: sanitizeState(this.gameState!, playerId),
+        }));
+        this.eventHandlers.onStateUpdate?.(this.gameState);
+        this.triggerBots();
+      }
     }
   }
 
@@ -173,6 +316,9 @@ export class GameHost {
         ? player.pile[player.pile.length - 1]
         : null;
 
+    // Debug log the flip with full state snapshot
+    gameLog.logFlip(newState, playerId, flippedCard);
+
     // Broadcast to each client
     this.clients.forEach((c) => {
       if (c.connection.open) {
@@ -184,11 +330,20 @@ export class GameHost {
       }
     });
 
-    this.eventHandlers.onStateUpdate?.(newState);
+    if (flippedCard) {
+      this.eventHandlers.onFlipResult?.(playerId, flippedCard, newState);
+    } else {
+      this.eventHandlers.onStateUpdate?.(newState);
+    }
+    
+    this.triggerBots();
   }
 
-  private handleBell(playerId: string, _sentAt: number): void {
+  private handleBell(playerId: string, sentAt: number): void {
     if (!this.gameState || this.gameState.status !== "playing") return;
+
+    // Log bell received with current state
+    gameLog.logBellReceived(this.gameState, playerId, sentAt);
 
     // Find latency for this player
     let latency = 0;
@@ -205,7 +360,10 @@ export class GameHost {
       adjustedTime: now - latency,
     });
 
+    gameLog.log("debug", "BELL_QUEUED", `Queued bell press for ${playerId} (latency=${Math.round(latency)}ms, adjustedTime=${Math.round(now - latency)})`, { playerId, latency, adjustedTime: now - latency });
+
     if (this.bellWindowTimeout === null) {
+      gameLog.log("debug", "BELL_WINDOW_START", `Iniciando janela de ${this.BELL_WINDOW_MS}ms para coletar toques`);
       this.bellWindowTimeout = setTimeout(() => {
         this.resolveBellPresses();
       }, this.BELL_WINDOW_MS);
@@ -221,12 +379,18 @@ export class GameHost {
 
     if (presses.length === 0) return;
 
+    // Log the presses being resolved
+    gameLog.logBellPending(presses);
+
     let result;
     if (presses.length === 1) {
       result = pressBell(this.gameState, presses[0].playerId);
     } else {
       result = resolveBellContest(this.gameState, presses);
     }
+
+    // Log the resolution with full state snapshot BEFORE modifying state
+    gameLog.logBellResolved(this.gameState, result, presses);
 
     let newState: GameState;
     if (result.correctRing && result.winnerId) {
@@ -241,6 +405,7 @@ export class GameHost {
     this.gameState = newState;
 
     if (newState.status === "game_over") {
+      gameLog.log("info", "GAME_OVER", `Jogo terminou! Vencedor: ${newState.winnerId}`, { winnerId: newState.winnerId });
       this.broadcastToAll((playerId) => ({
         type: "GAME_OVER",
         winnerId: newState.winnerId!,
@@ -248,12 +413,19 @@ export class GameHost {
       }));
       this.eventHandlers.onGameOver?.(newState.winnerId!);
     } else {
+      // Enter round-ready waiting state — bots and humans must all "dismiss"
+      this.waitingForRoundReady = true;
+      gameLog.log("debug", "ROUND_WAIT", "Aguardando todos os jogadores confirmarem resultado do round");
+
       this.broadcastToAll((playerId) => ({
         type: "BELL_RESULT",
         result,
         state: sanitizeState(newState, playerId),
       }));
-      this.eventHandlers.onStateUpdate?.(newState);
+      this.eventHandlers.onBellResult?.(result, newState);
+
+      // Bots auto-dismiss the round result after a human-like delay
+      this.triggerBotRoundReady();
     }
   }
 
@@ -320,6 +492,9 @@ export class GameHost {
     const seed = generateSeed();
     this.gameState = createGame(playerInfos, seed);
 
+    // Initialize debug log for this game
+    gameLog.startGame(playerInfos);
+
     // Broadcast start
     this.broadcastToAll((playerId) => ({
       type: "GAME_START",
@@ -327,6 +502,7 @@ export class GameHost {
     }));
 
     this.eventHandlers.onGameStart?.(this.gameState);
+    this.triggerBots();
   }
 
   // ─── Host as Player ─────────────────────────────────────
@@ -337,6 +513,10 @@ export class GameHost {
 
   hostBell(): void {
     this.handleBell(this.hostId, performance.now());
+  }
+
+  markHostRoundReady(): void {
+    this.handleRoundReady(this.hostId);
   }
 
   // ─── Player List ────────────────────────────────────────

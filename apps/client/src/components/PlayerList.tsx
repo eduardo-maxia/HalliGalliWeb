@@ -46,7 +46,7 @@ export function PlayerList({
 
             {/* Deck count */}
             <span className="text-[10px] text-white/40">
-              {player.deckCount} cards
+              {player.deckCount} cartas
             </span>
 
             {/* Turn indicator */}

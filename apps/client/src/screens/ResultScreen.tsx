@@ -1,11 +1,12 @@
 // ─── Result Screen ────────────────────────────────────────────
 // Game over — winner announcement with celebration animation.
 
+import { Trophy, Gamepad2, Medal, RotateCcw, ArrowLeft } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { hostRef, clientRef } from "./LobbyScreen";
 
 export function ResultScreen() {
-  const { winnerId, myPlayerId, gameState, reset } = useGameStore();
+  const { winnerId, myPlayerId, gameState, reset } = useGameStore((s) => s);
 
   const winnerPlayer = gameState?.players.find((p) => p.id === winnerId);
   const isMyWin = winnerId === myPlayerId;
@@ -52,27 +53,27 @@ export function ResultScreen() {
       {/* Content */}
       <div className="relative z-10 flex flex-col items-center gap-6 animate-scale-in">
         {/* Trophy */}
-        <div className="text-8xl animate-float">
-          {isMyWin ? "🏆" : "🎮"}
+        <div className="animate-float">
+          {isMyWin ? <Trophy size={96} color="#facc15" className="drop-shadow-xl" strokeWidth={1.5} /> : <Gamepad2 size={96} color="rgba(255,255,255,0.3)" strokeWidth={1.5} />}
         </div>
 
         {/* Title */}
         <div className="text-center">
-          <h1 className="text-4xl font-black mb-2">
-            {isMyWin ? "You Win!" : "Game Over"}
+          <h1 className="text-4xl font-black mb-2 text-text-main">
+            {isMyWin ? "Você Ganhou!" : "Fim de Jogo"}
           </h1>
-          <p className="text-white/50 text-lg">
+          <p className="text-text-muted text-lg font-medium">
             {isMyWin
-              ? "Congratulations! 🎉"
-              : `${winnerPlayer?.name ?? "Someone"} wins!`}
+              ? "Parabéns! 🎉"
+              : `${winnerPlayer?.name ?? "Alguém"} ganhou!`}
           </p>
         </div>
 
         {/* Scoreboard */}
         {gameState && (
           <div className="w-full max-w-xs">
-            <h3 className="text-sm font-semibold text-white/40 mb-2 text-center">
-              Final Scores
+            <h3 className="text-sm font-semibold text-text-muted mb-2 text-center">
+              Placar Final
             </h3>
             <div className="flex flex-col gap-2">
               {[...gameState.players]
@@ -88,18 +89,21 @@ export function ResultScreen() {
                     style={{ animationDelay: `${i * 100}ms` }}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="text-lg">
-                        {i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`}
+                      <span className="flex items-center justify-center w-8">
+                        {i === 0 ? <Medal size={20} color="#facc15" /> : 
+                         i === 1 ? <Medal size={20} color="#cbd5e1" /> : 
+                         i === 2 ? <Medal size={20} color="#d97706" /> : 
+                         <span className="text-sm font-bold text-text-muted">#{i + 1}</span>}
                       </span>
-                      <span className="font-medium text-sm">
+                      <span className="font-bold text-sm text-text-main">
                         {player.name}
                         {player.id === myPlayerId && (
-                          <span className="text-primary-400 text-xs ml-1">(You)</span>
+                          <span className="text-primary-400 text-xs ml-1">(Você)</span>
                         )}
                       </span>
                     </div>
-                    <span className="text-sm text-white/50">
-                      {player.deckCount} cards
+                    <span className="text-sm font-medium text-text-muted">
+                      {player.deckCount} cartas
                     </span>
                   </div>
                 ))}
@@ -118,9 +122,9 @@ export function ResultScreen() {
             }}
             className="w-full py-4 rounded-2xl font-bold text-lg
               bg-gradient-to-r from-primary-500 to-primary-600 text-white
-              shadow-xl hover:shadow-2xl active:scale-[0.98] transition-all cursor-pointer"
+              shadow-xl hover:shadow-2xl active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2"
           >
-            🔄 Play Again
+            <RotateCcw size={20} /> Jogar Novamente
           </button>
 
           <button
@@ -129,9 +133,9 @@ export function ResultScreen() {
               clientRef.current?.disconnect();
               reset();
             }}
-            className="text-white/30 text-sm hover:text-white/50 transition-colors cursor-pointer"
+            className="text-text-muted text-sm hover:text-text-main transition-colors cursor-pointer flex items-center justify-center gap-1 mx-auto"
           >
-            ← Back to Home
+            <ArrowLeft size={16} /> Voltar ao Início
           </button>
         </div>
       </div>

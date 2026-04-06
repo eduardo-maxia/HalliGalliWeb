@@ -45,7 +45,7 @@ export function QRScanner({ onScan, onClose }: QRScannerProps) {
           () => {}
         );
       } catch {
-        setError("Camera access denied or not available");
+        setError("Acesso à câmera negado ou não disponível");
         setShowManual(true);
       }
     };
@@ -60,7 +60,7 @@ export function QRScanner({ onScan, onClose }: QRScannerProps) {
   const handleManualSubmit = useCallback(() => {
     const trimmed = manualCode.trim();
     if (!trimmed) {
-      setError("Please enter a Host ID");
+      setError("Por favor, digite o ID do Host");
       return;
     }
 
@@ -88,7 +88,7 @@ export function QRScanner({ onScan, onClose }: QRScannerProps) {
         ✕
       </button>
 
-      <h2 className="text-xl font-bold mb-6">Scan Host QR Code</h2>
+      <h2 className="text-xl font-bold mb-6">Escanear QR Code do Host</h2>
 
       {!showManual && (
         <div
@@ -103,7 +103,7 @@ export function QRScanner({ onScan, onClose }: QRScannerProps) {
         onClick={() => setShowManual(!showManual)}
         className="text-sm text-primary-400 hover:text-primary-300 mb-4 cursor-pointer"
       >
-        {showManual ? "Use camera" : "Enter Host ID manually"}
+        {showManual ? "Usar câmera" : "Digitar ID do Host manualmente"}
       </button>
 
       {showManual && (
@@ -111,14 +111,14 @@ export function QRScanner({ onScan, onClose }: QRScannerProps) {
           <input
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
-            placeholder="Paste Host ID here"
+            placeholder="Cole o ID do Host aqui"
             className="w-full bg-surface-700 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 border border-white/10 focus:border-primary-400 focus:outline-none"
           />
           <button
             onClick={handleManualSubmit}
             className="w-full py-3 bg-primary-500 rounded-xl font-semibold text-white hover:bg-primary-600 transition-colors cursor-pointer"
           >
-            Join Game
+            Entrar no Jogo
           </button>
         </div>
       )}
