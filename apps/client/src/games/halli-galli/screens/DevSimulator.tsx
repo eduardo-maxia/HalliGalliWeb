@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import App from "../App";
+import { HalliGalliApp as App } from "../HalliGalliApp";
 
 function BotApp({ label }: { label: string }) {
   return (
