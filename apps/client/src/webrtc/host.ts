@@ -42,6 +42,7 @@ export type HostEventHandler = {
   onBellResult?: (result: any, state: GameState) => void;
   onRoundReadyUpdate?: (readyPlayerIds: string[]) => void;
   onGameOver?: (winnerId: string) => void;
+  onReturnToLobby?: (players: PlayerInfo[]) => void;
   onError?: (error: string) => void;
   onHostReady?: (hostPeerId: string) => void;
 };
@@ -469,7 +470,7 @@ export class GameHost {
 
   // ─── Game Lifecycle ─────────────────────────────────────
 
-  startGame(orderedPlayerIds: string[]): void {
+  startGame(orderedPlayerIds: string[], cardsPerPlayer?: number): void {
     const playerInfos = orderedPlayerIds.map((id) => {
       if (id === this.hostId) {
         return { id: this.hostId, name: this.hostName };
@@ -490,7 +491,7 @@ export class GameHost {
     }
 
     const seed = generateSeed();
-    this.gameState = createGame(playerInfos, seed);
+    this.gameState = createGame(playerInfos, seed, cardsPerPlayer);
 
     // Initialize debug log for this game
     gameLog.startGame(playerInfos);
@@ -502,6 +503,7 @@ export class GameHost {
     }));
 
     this.eventHandlers.onGameStart?.(this.gameState);
+    this.waitingForRoundReady = false;
     this.triggerBots();
   }
 
@@ -517,6 +519,39 @@ export class GameHost {
 
   markHostRoundReady(): void {
     this.handleRoundReady(this.hostId);
+  }
+
+  /** Reset game state and send all players (including host) back to the lobby */
+  returnToLobby(): void {
+    // Reset game state
+    this.gameState = null;
+    this.pendingBellPresses = [];
+    this.roundReadyPlayerIds.clear();
+    this.waitingForRoundReady = false;
+    if (this.bellWindowTimeout) {
+      clearTimeout(this.bellWindowTimeout);
+      this.bellWindowTimeout = null;
+    }
+
+    // Reset all client ready states (so they need to re-ready up)
+    for (const client of this.clients.values()) {
+      // Bots stay ready
+      if (!this.isBot(client.playerId)) {
+        client.isReady = false;
+      }
+    }
+
+    const playerList = this.buildPlayerList();
+
+    // Broadcast return-to-lobby to all connected clients
+    const msg: HostMessage = { type: "RETURN_TO_LOBBY", players: playerList };
+    this.clients.forEach((c) => {
+      if (c.connection.open) {
+        c.connection.send(msg);
+      }
+    });
+
+    this.eventHandlers.onReturnToLobby?.(playerList);
   }
 
   // ─── Player List ────────────────────────────────────────

@@ -4,7 +4,7 @@
 // Player ordering: host can drag-reorder to set clockwise seating.
 
 import { useEffect, useCallback, useState, useRef } from "react";
-import { Bot, Crown, ArrowLeft, Gamepad2, Hand } from "lucide-react";
+import { Bot, Crown, ArrowLeft, Gamepad2, Hand, Minus, Plus } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { QRDisplay } from "../components/QRDisplay";
 import { StatusBar } from "../components/StatusBar";
@@ -37,11 +37,13 @@ export function LobbyScreen() {
     setWinnerId,
     setHostInfo,
     setRoundReadyIds,
+    returnToLobby,
     reset,
   } = useGameStore((s) => s);
 
   const [orderedPlayerIds, setOrderedPlayerIds] = useState<string[]>([]);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [cardsPerPlayer, setCardsPerPlayer] = useState(15);
   const { play } = useSound();
 
   // Keep orderedPlayerIds in sync with player list
@@ -61,7 +63,116 @@ export function LobbyScreen() {
 
   const setupDone = useRef(false);
 
+  // Build event handlers (shared between fresh setup and return-to-lobby re-registration)
+  const buildHostHandlers = useCallback(() => ({
+    onHostReady: (peerId: string) => {
+      console.log('host ready', peerId)
+      setHostInfo(true, peerId);
+      setConnectionStatus("connected");
+      setPlayers([
+        { id: myPlayerId, name: myName, isReady: true, isHost: true, order: 0 },
+      ]);
+    },
+    onPlayerJoined: (playerList: PlayerInfo[]) => {
+      setPlayers(playerList);
+      play("join");
+    },
+    onGameStart: (fullState: any) => {
+      const sanitized = sanitizeState(fullState, myPlayerId);
+      setGameState(sanitized);
+      setScreen("game");
+    },
+    onStateUpdate: (fullState: any) => {
+      const sanitized = sanitizeState(fullState, myPlayerId);
+      setGameState(sanitized);
+    },
+    onFlipResult: (playerId: string, card: any, fullState: any) => {
+      setLastFlip({ playerId, card });
+      const sanitized = sanitizeState(fullState, myPlayerId);
+      setGameState(sanitized);
+      setTimeout(() => setLastFlip(null), 500);
+    },
+    onBellResult: (result: any, fullState: any) => {
+      setLastBellResult(result);
+      setRoundReadyIds([]);
+      const sanitized = sanitizeState(fullState, myPlayerId);
+      setGameState(sanitized);
+    },
+    onRoundReadyUpdate: (ids: string[]) => {
+      setRoundReadyIds(ids);
+    },
+    onGameOver: (winnerId: string) => {
+      setWinnerId(winnerId);
+      setScreen("result");
+    },
+    onReturnToLobby: (playerList: PlayerInfo[]) => {
+      returnToLobby(playerList);
+    },
+    onError: (err: string) => console.error("[Lobby] Host error:", err),
+  }), [myPlayerId, myName, setHostInfo, setConnectionStatus, setPlayers, play, setGameState, setScreen, setLastFlip, setLastBellResult, setRoundReadyIds, setWinnerId, returnToLobby]);
+
+  const buildClientHandlers = useCallback(() => ({
+    onConnected: () => {
+      setConnectionStatus("connected");
+      play("join");
+    },
+    onDisconnected: () => {
+      setConnectionStatus("disconnected");
+    },
+    onPlayerListUpdate: (playerList: PlayerInfo[]) => {
+      setPlayers(playerList);
+      play("join");
+    },
+    onGameStart: (state: any) => {
+      setGameState(state);
+      setScreen("game");
+    },
+    onStateUpdate: (state: any) => {
+      setGameState(state);
+    },
+    onFlipResult: (playerId: string, card: any, state: any) => {
+      setLastFlip({ playerId, card });
+      setGameState(state);
+      setTimeout(() => setLastFlip(null), 500);
+    },
+    onBellResult: (result: any, state: any) => {
+      setLastBellResult(result);
+      setRoundReadyIds([]);
+      setGameState(state);
+    },
+    onRoundReadyUpdate: (ids: string[]) => {
+      setRoundReadyIds(ids);
+    },
+    onGameOver: (winnerId: string, state: any) => {
+      setGameState(state);
+      setWinnerId(winnerId);
+      setTimeout(() => setScreen("result"), 1000);
+    },
+    onReturnToLobby: (playerList: PlayerInfo[]) => {
+      returnToLobby(playerList);
+    },
+    onError: (msg: string) => console.error("[Lobby] Client error:", msg),
+  }), [setConnectionStatus, play, setPlayers, setGameState, setScreen, setLastFlip, setLastBellResult, setRoundReadyIds, setWinnerId, returnToLobby]);
+
   useEffect(() => {
+    // If returning to lobby (refs already exist), just re-register handlers
+    if (hostRef.current) {
+      hostRef.current.setEventHandlers(buildHostHandlers());
+      setGameActionSenders(
+        () => hostRef.current!.hostFlip(),
+        () => hostRef.current!.hostBell()
+      );
+      return;
+    }
+    if (clientRef.current) {
+      clientRef.current.setEventHandlers(buildClientHandlers());
+      setGameActionSenders(
+        () => clientRef.current!.sendFlip(),
+        () => clientRef.current!.sendBell()
+      );
+      return;
+    }
+
     if (setupDone.current) return;
 
     if (isHost) {
@@ -70,50 +181,7 @@ export function LobbyScreen() {
       const host = new GameHost(myPlayerId, myName);
       hostRef.current = host;
 
-      host.setEventHandlers({
-        onHostReady: (peerId) => {
-          console.log('host ready', peerId)
-          setHostInfo(true, peerId);
-          setConnectionStatus("connected");
-          setPlayers([
-            { id: myPlayerId, name: myName, isReady: true, isHost: true, order: 0 },
-          ]);
-        },
-        onPlayerJoined: (playerList) => {
-          setPlayers(playerList);
-          play("join");
-        },
-        onGameStart: (fullState) => {
-          // Host sees its own sanitized state
-          const sanitized = sanitizeState(fullState, myPlayerId);
-          setGameState(sanitized);
-          setScreen("game");
-        },
-        onStateUpdate: (fullState) => {
-          const sanitized = sanitizeState(fullState, myPlayerId);
-          setGameState(sanitized);
-        },
-        onFlipResult: (playerId, card, fullState) => {
-          setLastFlip({ playerId, card });
-          const sanitized = sanitizeState(fullState, myPlayerId);
-          setGameState(sanitized);
-          setTimeout(() => setLastFlip(null), 500);
-        },
-        onBellResult: (result, fullState) => {
-          setLastBellResult(result);
-          setRoundReadyIds([]);
-          const sanitized = sanitizeState(fullState, myPlayerId);
-          setGameState(sanitized);
-        },
-        onRoundReadyUpdate: (ids) => {
-          setRoundReadyIds(ids);
-        },
-        onGameOver: (winnerId) => {
-          setWinnerId(winnerId);
-          setScreen("result");
-        },
-        onError: (err) => console.error("[Lobby] Host error:", err),
-      });
+      host.setEventHandlers(buildHostHandlers());
 
       setGameActionSenders(
         () => host.hostFlip(),
@@ -129,45 +197,7 @@ export function LobbyScreen() {
       const client = new GameClient(myPlayerId, myName);
       clientRef.current = client;
 
-      client.setEventHandlers({
-        onConnected: () => {
-          setConnectionStatus("connected");
-          play("join");
-        },
-        onDisconnected: () => {
-          setConnectionStatus("disconnected");
-        },
-        onPlayerListUpdate: (playerList) => {
-          setPlayers(playerList);
-          play("join");
-        },
-        onGameStart: (state) => {
-          setGameState(state);
-          setScreen("game");
-        },
-        onStateUpdate: (state) => {
-          setGameState(state);
-        },
-        onFlipResult: (playerId, card, state) => {
-          setLastFlip({ playerId, card });
-          setGameState(state);
-          setTimeout(() => setLastFlip(null), 500);
-        },
-        onBellResult: (result, state) => {
-          setLastBellResult(result);
-          setRoundReadyIds([]);
-          setGameState(state);
-        },
-        onRoundReadyUpdate: (ids) => {
-          setRoundReadyIds(ids);
-        },
-        onGameOver: (winnerId, state) => {
-          setGameState(state);
-          setWinnerId(winnerId);
-          setTimeout(() => setScreen("result"), 1000);
-        },
-        onError: (msg) => console.error("[Lobby] Client error:", msg),
-      });
+      client.setEventHandlers(buildClientHandlers());
 
       setGameActionSenders(
         () => client.sendFlip(),
@@ -221,9 +251,9 @@ export function LobbyScreen() {
 
   const handleStartGame = useCallback(() => {
     if (isHost && hostRef.current) {
-      hostRef.current.startGame(orderedPlayerIds);
+      hostRef.current.startGame(orderedPlayerIds, cardsPerPlayer);
     }
-  }, [isHost, orderedPlayerIds]);
+  }, [isHost, orderedPlayerIds, cardsPerPlayer]);
 
   const allReady = players.length >= 2 && players.every((p) => p.isReady);
 
@@ -373,6 +403,32 @@ export function LobbyScreen() {
 
       {/* Bottom actions */}
       <div className="flex flex-col gap-3">
+        {/* Card count stepper — host only */}
+        {isHost && (
+          <div className="glass rounded-2xl px-4 py-3 flex items-center justify-between">
+            <span className="text-sm font-semibold text-text-main">Cartas por jogador</span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setCardsPerPlayer((v) => Math.max(5, v - 1))}
+                disabled={cardsPerPlayer <= 5}
+                className="w-8 h-8 rounded-xl flex items-center justify-center glass border border-surface-600/30 text-text-main hover:bg-surface-600/30 active:scale-95 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <Minus size={14} />
+              </button>
+              <span className="w-10 text-center text-lg font-bold text-primary-400 tabular-nums">
+                {cardsPerPlayer}
+              </span>
+              <button
+                onClick={() => setCardsPerPlayer((v) => Math.min(30, v + 1))}
+                disabled={cardsPerPlayer >= 30}
+                className="w-8 h-8 rounded-xl flex items-center justify-center glass border border-surface-600/30 text-text-main hover:bg-surface-600/30 active:scale-95 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <Plus size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
         {!isHost && (
           <button
             id="ready-btn"

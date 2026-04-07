@@ -24,6 +24,7 @@ export type HostMessage =
   | { type: "BELL_RESULT"; result: BellResult; state: SanitizedGameState }
   | { type: "ROUND_READY_UPDATE"; readyPlayerIds: string[] }
   | { type: "GAME_OVER"; winnerId: string; state: SanitizedGameState }
+  | { type: "RETURN_TO_LOBBY"; players: PlayerInfo[] }
   | { type: "PING"; pingId: string }
   | { type: "ERROR"; message: string }
   | { type: "KICK"; reason: string };

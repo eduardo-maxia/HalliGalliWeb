@@ -5,6 +5,7 @@
 import { useEffect, useState, useRef } from "react";
 import type { BellResult, SanitizedPlayer } from "../game/types";
 import { FRUIT_COLORS, FRUIT_LABELS_PT } from "./FruitIcon";
+import { useGameStore } from "../store/gameStore";
 
 type RoundResultProps = {
   result: BellResult;
@@ -30,6 +31,8 @@ export function RoundResult({
   const [canDismiss, setCanDismiss] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const theme = useGameStore((state) => state.theme);
+  const isLightMode = theme === "light";
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true));
@@ -78,7 +81,7 @@ export function RoundResult({
   const subtitleText = result.correctRing && result.matchingFruit
     ? `${FRUIT_LABELS_PT[result.matchingFruit] ?? result.matchingFruit} = 5 ✓  •  +${cardsWon} cartas coletadas`
     : isMyRing
-    ? "Nenhuma fruta some 5 — você dá cartas de penitência"
+    ? "Nenhuma fruta soma 5 — você dá cartas de penitência"
     : `${ringerPlayer?.name ?? "?"} dá cartas de penitência`;
 
   // ─── Cor do card baseada no resultado ───────────────────────
@@ -113,6 +116,7 @@ export function RoundResult({
           transition-all duration-300 flex flex-col gap-4 border ${cardAccent}
           ${visible ? "scale-100 translate-y-0" : "scale-90 translate-y-4"}
         `}
+        style={{backgroundColor: isLightMode?'white': undefined}}
       >
         {/* Ícone + Título */}
         <div>

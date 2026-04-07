@@ -6,10 +6,26 @@ import { useGameStore } from "../store/gameStore";
 import { hostRef, clientRef } from "./LobbyScreen";
 
 export function ResultScreen() {
-  const { winnerId, myPlayerId, gameState, reset } = useGameStore((s) => s);
+  const { winnerId, myPlayerId, gameState, isHost, reset } = useGameStore((s) => s);
 
   const winnerPlayer = gameState?.players.find((p) => p.id === winnerId);
   const isMyWin = winnerId === myPlayerId;
+
+  const handlePlayAgain = () => {
+    // Host sends everyone back to the lobby (keeps connections alive)
+    if (hostRef.current) {
+      hostRef.current.returnToLobby();
+    }
+    // Clients just wait for the RETURN_TO_LOBBY message from host
+  };
+
+  const handleLeaveRoom = () => {
+    hostRef.current?.destroy();
+    hostRef.current = null;
+    clientRef.current?.disconnect();
+    clientRef.current = null;
+    reset();
+  };
 
   return (
     <div className="h-full flex flex-col items-center justify-center px-6 relative overflow-hidden">
@@ -113,32 +129,34 @@ export function ResultScreen() {
 
         {/* Buttons */}
         <div className="w-full max-w-xs flex flex-col gap-3 mt-4">
-          <button
-            id="play-again-btn"
-            onClick={() => {
-              hostRef.current?.destroy();
-              clientRef.current?.disconnect();
-              reset();
-            }}
-            className="w-full py-4 rounded-2xl font-bold text-lg
-              bg-gradient-to-r from-primary-500 to-primary-600 text-white
-              shadow-xl hover:shadow-2xl active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2"
-          >
-            <RotateCcw size={20} /> Jogar Novamente
-          </button>
+          {/* Only host can trigger "play again" — clients will be sent back automatically */}
+          {isHost ? (
+            <button
+              id="play-again-btn"
+              onClick={handlePlayAgain}
+              className="w-full py-4 rounded-2xl font-bold text-lg
+                bg-gradient-to-r from-primary-500 to-primary-600 text-white
+                shadow-xl hover:shadow-2xl active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2"
+            >
+              <RotateCcw size={20} /> Jogar Novamente
+            </button>
+          ) : (
+            <div className="w-full py-4 rounded-2xl font-bold text-lg
+              bg-surface-700/60 text-text-muted flex items-center justify-center gap-2">
+              <RotateCcw size={20} className="animate-spin" style={{ animationDuration: '2s' }} />
+              Aguardando host...
+            </div>
+          )}
 
           <button
-            onClick={() => {
-              hostRef.current?.destroy();
-              clientRef.current?.disconnect();
-              reset();
-            }}
+            onClick={handleLeaveRoom}
             className="text-text-muted text-sm hover:text-text-main transition-colors cursor-pointer flex items-center justify-center gap-1 mx-auto"
           >
-            <ArrowLeft size={16} /> Voltar ao Início
+            <ArrowLeft size={16} /> Sair da Sala
           </button>
         </div>
       </div>
     </div>
   );
 }
+

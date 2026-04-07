@@ -2,7 +2,7 @@
 // Main gameplay view: other players' cards, your card, flip & bell buttons.
 
 import { useState } from "react";
-import { Layers } from "lucide-react";
+import { Layers, LogOut, X, AlertTriangle } from "lucide-react";
 import { useGameStore } from "../store/gameStore";
 import { useGameActions } from "../hooks/useGameActions";
 import { CardDisplay } from "../components/CardDisplay";
@@ -23,10 +23,12 @@ export function GameScreen() {
     latency,
     roundReadyIds,
     setLastBellResult,
+    reset,
   } = useGameStore((s) => s);
 
   const { flip, ringBell } = useGameActions();
   const [showDebugLog, setShowDebugLog] = useState(false);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
 
   if (!gameState) {
     return (
@@ -48,17 +50,36 @@ export function GameScreen() {
   // Cards in pot at time of bell — captured in BellResult.potSize before piles are cleared
   const cardsWon = lastBellResult?.correctRing ? (lastBellResult.potSize ?? 0) : 0;
 
+  const handleLeaveRoom = () => {
+    hostRef.current?.destroy();
+    hostRef.current = null;
+    clientRef.current?.disconnect();
+    clientRef.current = null;
+    reset();
+  };
+
   return (
     <div className="h-full flex flex-col relative">
       {/* Status bar */}
-      <div className="px-4 pt-3">
-        <StatusBar
-          connectionStatus={connectionStatus}
-          latency={latency}
-          players={gameState.players}
-          roundReadyIds={roundReadyIds}
-          onDebugOpen={() => setShowDebugLog(true)}
-        />
+      <div className="px-4 pt-3 flex items-start gap-2">
+        <div className="flex-1">
+          <StatusBar
+            connectionStatus={connectionStatus}
+            latency={latency}
+            players={gameState.players}
+            roundReadyIds={roundReadyIds}
+            onDebugOpen={() => setShowDebugLog(true)}
+          />
+        </div>
+
+        {/* Leave room button */}
+        <button
+          onClick={() => setShowLeaveModal(true)}
+          className="mt-0.5 p-2 rounded-xl glass border border-surface-600/30 text-text-muted hover:text-red-400 hover:border-red-500/30 transition-all cursor-pointer active:scale-95"
+          title="Sair da sala"
+        >
+          <LogOut size={16} />
+        </button>
       </div>
 
       {/* Other players' cards */}
@@ -78,19 +99,6 @@ export function GameScreen() {
           <Layers size={18} color="#fb923c" />
           <span className="text-text-main font-medium text-sm">Cartas em Jogo:</span>
           <span className="text-xl font-bold text-primary-400">{totalPot}</span>
-        </div>
-
-        {/* Turn indicator */}
-        <div
-          className={`text-sm font-semibold px-4 py-1.5 rounded-full transition-all duration-300 mb-4 ${
-            isMyTurn
-              ? "bg-primary-500/20 text-primary-400 shadow-[0_0_15px_rgba(249,115,22,0.4)]"
-              : "text-text-muted"
-          }`}
-        >
-          {isMyTurn ? "⚡ Sua vez! Toque na carta para virar!" : `Aguardando ${
-            gameState.players[gameState.currentTurnIndex]?.name ?? "..."
-          }`}
         </div>
 
         {/* Your card - Click to Flip */}
@@ -161,6 +169,64 @@ export function GameScreen() {
       {showDebugLog && (
         <DebugLogViewer onClose={() => setShowDebugLog(false)} />
       )}
+
+      {/* ─── Leave Room Confirmation Modal ─── */}
+      {showLeaveModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setShowLeaveModal(false)}
+          />
+
+          {/* Modal */}
+          <div className="relative glass-strong rounded-3xl p-6 max-w-sm w-full text-center border border-surface-600/40 animate-scale-in flex flex-col gap-5">
+            {/* Close button */}
+            <button
+              onClick={() => setShowLeaveModal(false)}
+              className="absolute top-4 right-4 text-text-muted hover:text-text-main transition-colors cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+
+            {/* Icon */}
+            <div className="flex justify-center">
+              <div className="w-16 h-16 rounded-full bg-red-500/15 border border-red-500/25 flex items-center justify-center">
+                <AlertTriangle size={32} color="#ef4444" />
+              </div>
+            </div>
+
+            {/* Text */}
+            <div>
+              <h2 className="text-xl font-bold text-text-main mb-1">Sair da Sala?</h2>
+              <p className="text-text-muted text-sm">
+                Você perderá o progresso desta partida. Tem certeza?
+              </p>
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={handleLeaveRoom}
+                className="w-full py-3 rounded-2xl font-bold text-base
+                  bg-gradient-to-r from-red-500 to-red-600 text-white
+                  shadow-lg hover:shadow-xl active:scale-[0.98] transition-all cursor-pointer"
+              >
+                Sim, Sair
+              </button>
+              <button
+                onClick={() => setShowLeaveModal(false)}
+                className="w-full py-3 rounded-2xl font-bold text-base
+                  glass border border-surface-600/30 text-text-main
+                  hover:bg-surface-600/30 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                Continuar Jogando
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

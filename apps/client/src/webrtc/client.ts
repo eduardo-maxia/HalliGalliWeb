@@ -17,6 +17,7 @@ export type ClientEventHandler = {
   onBellResult?: (result: BellResult, state: SanitizedGameState) => void;
   onRoundReadyUpdate?: (readyPlayerIds: string[]) => void;
   onGameOver?: (winnerId: string, state: SanitizedGameState) => void;
+  onReturnToLobby?: (players: PlayerInfo[]) => void;
   onError?: (message: string) => void;
 };
 
@@ -122,6 +123,10 @@ export class GameClient {
 
       case "GAME_OVER":
         this.eventHandlers.onGameOver?.(msg.winnerId, msg.state);
+        break;
+
+      case "RETURN_TO_LOBBY":
+        this.eventHandlers.onReturnToLobby?.(msg.players);
         break;
 
       case "PING":

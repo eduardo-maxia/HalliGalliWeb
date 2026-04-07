@@ -67,6 +67,9 @@ type GameStore = {
   roundReadyIds: string[];
   setRoundReadyIds: (ids: string[]) => void;
 
+  // Return to lobby (keep connection, reset game state)
+  returnToLobby: (players: PlayerInfo[]) => void;
+
   // Reset
   reset: () => void;
 };
@@ -151,6 +154,19 @@ export const createGameStore = () => {
 
     roundReadyIds: [],
     setRoundReadyIds: (roundReadyIds) => set({ roundReadyIds }),
+
+    returnToLobby: (players) =>
+      set({
+        screen: "lobby",
+        players,
+        gameState: null,
+        lastFlip: null,
+        lastBellResult: null,
+        bellCooldown: false,
+        latency: 0,
+        winnerId: null,
+        roundReadyIds: [],
+      }),
 
     reset: () =>
       set({

@@ -50,7 +50,8 @@ export function createDeck(seed: number): Card[] {
 
 export function createGame(
   playerInfos: { id: PlayerId; name: string }[],
-  seed: number
+  seed: number,
+  cardsPerPlayer?: number
 ): GameState {
   if (playerInfos.length < 2 || playerInfos.length > 6) {
     throw new Error(`Invalid player count: ${playerInfos.length}. Must be 2–6.`);
@@ -58,12 +59,15 @@ export function createGame(
 
   const deck = createDeck(seed);
   const playerCount = playerInfos.length;
-  const cardsPerPlayer = Math.floor(deck.length / playerCount);
+  const maxPerPlayer = Math.floor(deck.length / playerCount);
+  const perPlayer = cardsPerPlayer
+    ? Math.min(cardsPerPlayer, maxPerPlayer)
+    : maxPerPlayer;
 
   const players: Player[] = playerInfos.map((info, i) => ({
     id: info.id,
     name: info.name,
-    deck: deck.slice(i * cardsPerPlayer, (i + 1) * cardsPerPlayer),
+    deck: deck.slice(i * perPlayer, (i + 1) * perPlayer),
     pile: [],
     isEliminated: false,
   }));
@@ -266,7 +270,8 @@ export function resolveRoundWin(
 }
 
 // ─── Resolve Round (wrong bell — penalty) ─────────────────────
-// Ringer gives 1 card from their deck to each other player.
+// 1. Each player's pile cards return to the bottom of their own deck.
+// 2. Then the ringer gives 1 card from their deck to each other active player.
 
 export function resolveRoundPenalty(
   state: GameState,
@@ -275,8 +280,16 @@ export function resolveRoundPenalty(
   const ringerIndex = state.players.findIndex((p) => p.id === ringerId);
   if (ringerIndex === -1) return state;
 
-  const ringer = state.players[ringerIndex];
-  const activePlayers = state.players.filter(
+  // Step 1: Return each player's pile to the bottom of their own deck
+  const playersWithPilesReturned = state.players.map((p) => ({
+    ...p,
+    deck: [...p.deck, ...p.pile],
+    pile: [] as Card[],
+  }));
+
+  // Step 2: Apply penalty — ringer gives 1 card per active opponent
+  const ringer = playersWithPilesReturned[ringerIndex];
+  const activePlayers = playersWithPilesReturned.filter(
     (p) => !p.isEliminated && p.id !== ringerId
   );
 
@@ -284,17 +297,17 @@ export function resolveRoundPenalty(
   const givenCards = ringer.deck.slice(0, cardsToGive);
   const remainingDeck = ringer.deck.slice(cardsToGive);
 
+  const activePlayerIds = new Set(activePlayers.map((p) => p.id));
   let givenIndex = 0;
-  const newPlayers = state.players.map((p) => {
-    // Clear all piles
+  const newPlayers = playersWithPilesReturned.map((p) => {
     if (p.id === ringerId) {
-      return { ...p, deck: remainingDeck, pile: [] as Card[] };
+      return { ...p, deck: remainingDeck };
     }
-    if (!p.isEliminated && givenIndex < givenCards.length) {
+    if (activePlayerIds.has(p.id) && givenIndex < givenCards.length) {
       const card = givenCards[givenIndex++];
-      return { ...p, deck: [...p.deck, card], pile: [] as Card[] };
+      return { ...p, deck: [...p.deck, card] };
     }
-    return { ...p, pile: [] as Card[] };
+    return p;
   });
 
   return {
